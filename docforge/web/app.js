@@ -383,7 +383,7 @@
     $('#engines-count').textContent = state.engines.length;
 
     const select = $('#opt-engine');
-    select.innerHTML = '<option value="auto">Auto-Route (Best Available)</option>' +
+    select.innerHTML = '<option value="auto">Auto-Route (Best)</option>' +
       state.engines.map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)} ${e.available ? '✓' : '(install)'}</option>`).join('');
 
     $('#engines-grid').innerHTML = state.engines.map((e) => `
