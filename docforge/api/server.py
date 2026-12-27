@@ -1,4 +1,4 @@
-"""FastAPI REST server powering DocForge AI API and interactive Web UI studio."""
+"""FastAPI REST server powering DocForge AI Studio, Hybrid RAG, Probe & Agents."""
 
 from __future__ import annotations
 
@@ -14,11 +14,17 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from docforge import __version__
+from docforge.agents import (
+    AgentConfig,
+    PlannerExecutorAgent,
+    SQLiteCheckpointer,
+    SupervisorAgent,
+    build_default_registry,
+)
 from docforge.core.config import settings
 from docforge.core.schema import ChunkResult, DocumentResult, EntityExtraction, ProcessingOptions
 from docforge.engines import engine_router
 from docforge.pipeline import (
-    DocumentIndex,
     chunk_document,
     compare_documents,
     export_chunks_jsonl,
@@ -28,18 +34,24 @@ from docforge.pipeline import (
     export_tables_csv,
     extract_entities,
 )
+from docforge.probe import run_full_probe
+from docforge.rag import HybridRetriever, build_context_window
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+PROJECT_DIR = BASE_DIR.parent
 WEB_DIR = BASE_DIR / "web"
-SAMPLES_DIR = BASE_DIR.parent / "samples"
+SAMPLES_DIR = PROJECT_DIR / "samples"
+DATA_DIR = PROJECT_DIR / "data"
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(
     title=settings.app_name,
     version=__version__,
     description=(
-        "Unified AI Document Intelligence Studio combining pluggable engines "
-        "(Docling, PaddleOCR, MinerU, Marker, Unstructured, PyMuPDF, Native) "
-        "with RAG chunking, structured extraction, offline semantic search, and diff."
+        "Unified AI Document Probe Studio combining pluggable engines "
+        "(Docling, PaddleOCR, MinerU, Marker, Unstructured, PyMuPDF, Native), "
+        "SQLite Vector DB + Hybrid RRF Search + Re-ranking, PII/Quality/Risk Probe, "
+        "and Supervisor + Planner–Executor Agents with SQLite Checkpointing."
     ),
 )
 
@@ -54,9 +66,22 @@ app.add_middleware(
 if WEB_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 
-# In-memory session store & offline BM25 search index
+# Session document store + persistent Vector DB + Checkpointer + Agent Orchestrator
 _DOCS: dict[str, dict[str, Any]] = {}
-_INDEX = DocumentIndex()
+_RETRIEVER = HybridRetriever(db_path=DATA_DIR / "docforge_vectors.db")
+_CHECKPOINTER = SQLiteCheckpointer(db_path=DATA_DIR / "docforge_checkpoints.db")
+_TOOL_REGISTRY = build_default_registry(
+    docs_store=_DOCS,
+    retriever=_RETRIEVER,
+    run_probe_fn=run_full_probe,
+    compare_fn=compare_documents,
+)
+_SUPERVISOR = SupervisorAgent()
+_PLANNER = PlannerExecutorAgent(
+    tool_registry=_TOOL_REGISTRY,
+    checkpointer=_CHECKPOINTER,
+    supervisor=_SUPERVISOR,
+)
 
 SAMPLE_LABELS = {
     "sample_invoice_in.txt": "GST Invoice (EN + Hindi)",
@@ -85,6 +110,21 @@ class CompareRequest(BaseModel):
     doc_id_b: str
 
 
+class HybridSearchRequest(BaseModel):
+    query: str
+    top_k: int = 6
+    use_rerank: bool = True
+    max_context_tokens: int = 1200
+    doc_id: str | None = None
+
+
+class AgentRunRequest(BaseModel):
+    query: str
+    doc_id: str | None = None
+    doc_id_b: str | None = None
+    config: AgentConfig = AgentConfig()
+
+
 def _store_and_return(doc: DocumentResult, options: ProcessingOptions) -> dict[str, Any]:
     chunks: list[ChunkResult] = chunk_document(
         doc,
@@ -93,17 +133,20 @@ def _store_and_return(doc: DocumentResult, options: ProcessingOptions) -> dict[s
         strategy=options.chunk_strategy,
     )
     entities: EntityExtraction = extract_entities(doc, doc_type_hint=options.doc_type_hint)
+    probe: dict[str, Any] = run_full_probe(doc, entities=entities)
     payload = {
         "document": doc,
         "chunks": chunks,
         "entities": entities,
+        "probe": probe,
     }
     _DOCS[doc.doc_id] = payload
-    _INDEX.add_document(doc, chunks)
+    _RETRIEVER.index_document(doc, chunks)
     return {
         "document": doc.model_dump(),
         "chunks": [c.model_dump() for c in chunks],
         "entities": entities.model_dump(),
+        "probe": probe,
     }
 
 
@@ -121,7 +164,9 @@ def health() -> dict[str, Any]:
         "status": "ok",
         "app_name": settings.app_name,
         "version": __version__,
-        "indexed": _INDEX.stats(),
+        "indexed": _RETRIEVER.stats(),
+        "tools_count": len(_TOOL_REGISTRY.list_tools()),
+        "checkpoints_count": len(_CHECKPOINTER.list_runs(limit=100)),
     }
 
 
@@ -222,7 +267,7 @@ def rechunk(body: ChunkRequest) -> dict[str, Any]:
         strategy=body.strategy,
     )
     record["chunks"] = chunks
-    _INDEX.add_document(doc, chunks)
+    _RETRIEVER.index_document(doc, chunks)
     return {"doc_id": body.doc_id, "chunks": [c.model_dump() for c in chunks]}
 
 
@@ -231,13 +276,82 @@ def search(
     q: str = Query(..., min_length=1),
     top_k: int = Query(8, ge=1, le=50),
     doc_id: str | None = Query(None),
+    rerank: bool = Query(True),
 ) -> dict[str, Any]:
-    hits = _INDEX.search(q, top_k=top_k, doc_id=doc_id)
+    hits = _RETRIEVER.search(q, top_k=top_k, use_rerank=rerank, doc_id=doc_id)
     return {
         "query": q,
-        "hits": [h.model_dump() for h in hits],
-        "stats": _INDEX.stats(),
+        "hits": hits,
+        "stats": _RETRIEVER.stats(),
     }
+
+
+@app.post("/api/rag/search")
+def hybrid_rag_search(body: HybridSearchRequest) -> dict[str, Any]:
+    hits = _RETRIEVER.search(
+        body.query,
+        top_k=body.top_k,
+        use_rerank=body.use_rerank,
+        doc_id=body.doc_id,
+    )
+    context = build_context_window(hits, max_tokens=body.max_context_tokens)
+    return {
+        "query": body.query,
+        "hits": hits,
+        "context": context,
+        "stats": _RETRIEVER.stats(),
+    }
+
+
+@app.get("/api/rag/stats")
+def rag_stats() -> dict[str, Any]:
+    return _RETRIEVER.stats()
+
+
+@app.get("/api/probe/{doc_id}")
+def get_probe(doc_id: str) -> dict[str, Any]:
+    rec = _DOCS.get(doc_id)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Document not found")
+    if "probe" not in rec:
+        rec["probe"] = run_full_probe(rec["document"], entities=rec.get("entities"))
+    return rec["probe"]
+
+
+@app.get("/api/agent/tools")
+def list_agent_tools() -> dict[str, Any]:
+    return {"tools": _TOOL_REGISTRY.list_tools()}
+
+
+@app.post("/api/agent/run")
+def run_agent(body: AgentRunRequest) -> dict[str, Any]:
+    if not body.query.strip():
+        raise HTTPException(status_code=400, detail="Query cannot be empty")
+    return _PLANNER.run(
+        query=body.query.strip(),
+        config=body.config,
+        doc_id=body.doc_id,
+        doc_id_b=body.doc_id_b,
+    )
+
+
+@app.get("/api/agent/checkpoints")
+def list_checkpoints(limit: int = Query(30, ge=1, le=100)) -> dict[str, Any]:
+    return {"runs": _CHECKPOINTER.list_runs(limit=limit)}
+
+
+@app.get("/api/agent/checkpoints/{run_id}")
+def get_checkpoint(run_id: str) -> dict[str, Any]:
+    run = _CHECKPOINTER.get_run(run_id)
+    if not run:
+        raise HTTPException(status_code=404, detail="Checkpoint run not found")
+    return run
+
+
+@app.delete("/api/agent/checkpoints")
+def clear_checkpoints() -> dict[str, str]:
+    _CHECKPOINTER.clear()
+    return {"status": "cleared"}
 
 
 @app.post("/api/compare")
@@ -262,6 +376,7 @@ def get_history() -> dict[str, Any]:
             "word_count": doc.metadata.word_count,
             "table_count": len(doc.tables),
             "chunk_count": len(rec["chunks"]),
+            "overall_score": rec.get("probe", {}).get("overall_score"),
             "processed_at": doc.metadata.processed_at,
         })
     return {"documents": docs}
@@ -276,13 +391,14 @@ def get_history_item(doc_id: str) -> dict[str, Any]:
         "document": rec["document"].model_dump(),
         "chunks": [c.model_dump() for c in rec["chunks"]],
         "entities": rec["entities"].model_dump(),
+        "probe": rec.get("probe"),
     }
 
 
 @app.delete("/api/history")
 def clear_history() -> dict[str, str]:
     _DOCS.clear()
-    _INDEX.clear()
+    _RETRIEVER.clear()
     return {"status": "cleared"}
 
 

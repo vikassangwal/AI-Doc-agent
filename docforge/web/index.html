@@ -198,6 +198,7 @@
                 <button class="tab" data-tab="tables" id="tab-tables">Tables <span class="tab-count" id="count-tables">0</span></button>
                 <button class="tab" data-tab="chunks" id="tab-chunks">RAG Chunks <span class="tab-count" id="count-chunks">0</span></button>
                 <button class="tab" data-tab="entities" id="tab-entities">Entities &amp; JSON</button>
+                <button class="tab" data-tab="probe" id="tab-probe">Probe Report <span class="tab-count" id="count-probe">—</span></button>
                 <button class="tab" data-tab="blocks" id="tab-blocks">Blocks</button>
                 <button class="tab" data-tab="json" id="tab-json">Raw JSON</button>
               </div>
@@ -264,6 +265,69 @@
               <pre class="code-view" id="json-view"></pre>
             </div>
           </div>
+        </div>
+      </section>
+
+      <!-- VIEW 1B: AGENT PROBE LAB -->
+      <section class="view" id="view-agent">
+        <div class="card">
+          <div class="section-head row-between">
+            <div>
+              <h2>AI Document Probe &amp; Agent Lab</h2>
+              <p>Run the Supervisor + Planner–Executor agent pipeline with live Tool Calling, Hybrid RRF Search, Re-ranking, Context Window budget control, and SQLite Checkpointing.</p>
+            </div>
+            <span class="badge badge-ready" id="agent-tools-badge">6 Tools Ready</span>
+          </div>
+
+          <div class="agent-config-grid">
+            <label class="field">
+              <span>System Prompt</span>
+              <textarea id="agent-system-prompt" class="input" rows="3">You are DocForge AI Probe — a grounded document intelligence auditor. Always cite sources using [1], [2] and verify math, PII, and contract risks.</textarea>
+            </label>
+            <div class="agent-sliders">
+              <label class="field">
+                <span>Temperature: <strong id="agent-temp-val">0.2</strong></span>
+                <input type="range" id="agent-temperature" min="0" max="1.5" step="0.1" value="0.2" />
+              </label>
+              <label class="field">
+                <span>Context Window: <strong id="agent-ctx-val">1200</strong> tokens</span>
+                <input type="range" id="agent-max-tokens" min="200" max="4000" step="100" value="1200" />
+              </label>
+              <div class="toggle-row">
+                <label class="toggle"><input type="checkbox" id="agent-rerank" checked /><span>Re-rank</span></label>
+                <label class="toggle"><input type="checkbox" id="agent-supervisor" checked /><span>Supervisor</span></label>
+                <label class="toggle"><input type="checkbox" id="agent-planner" checked /><span>Planner–Executor</span></label>
+              </div>
+            </div>
+          </div>
+
+          <form class="search-form" id="agent-form" style="margin-top:14px">
+            <input type="text" id="agent-query" class="input" placeholder="Ask the Probe Agent (e.g. Audit PII and secrets, verify invoice GST math, or check contract risks)..." />
+            <button type="submit" class="btn btn-primary" id="btn-agent-run">Run Agent Probe</button>
+          </form>
+
+          <div class="samples-bar" style="margin-top:8px;padding-top:10px">
+            <span class="samples-label">Quick probes:</span>
+            <div class="samples-list">
+              <button type="button" class="sample-chip agent-quick" data-q="Audit PII, PAN, GSTIN, and secrets in this document">PII &amp; Security Audit</button>
+              <button type="button" class="sample-chip agent-quick" data-q="Verify invoice math, subtotal, GST tax, and grand total anomalies">Verify Invoice Math</button>
+              <button type="button" class="sample-chip agent-quick" data-q="Check contract SLA, liability, confidentiality, and DPDP compliance risks">Contract Risk Audit</button>
+              <button type="button" class="sample-chip agent-quick" data-q="Summarize key findings with exact citations">Summarize w/ Citations</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="agent-output" class="hidden" style="display:flex;flex-direction:column;gap:16px"></div>
+
+        <div class="card">
+          <div class="section-head row-between">
+            <div>
+              <h2>Checkpointed Runs (SQLite)</h2>
+              <p>Persisted agent executions survive server restarts for replay and auditability.</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-clear-checkpoints">Clear Checkpoints</button>
+          </div>
+          <div id="checkpoints-list" class="history-list"></div>
         </div>
       </section>
 

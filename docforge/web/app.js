@@ -5,6 +5,8 @@
     currentDoc: null,
     currentChunks: [],
     currentEntities: null,
+    currentProbe: null,
+    checkpoints: [],
     history: [],
     engines: [],
     samples: [],
@@ -156,7 +158,8 @@
     $$('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${viewId}`));
     const titles = {
       studio: 'Document Processing Studio',
-      search: 'Offline Search & Q&A',
+      agent: 'Agent Probe Lab',
+      search: 'Hybrid RAG Search & Q&A',
       compare: 'Document Compare & Diff',
       engines: 'Pluggable Engines Hub',
       history: 'Processed Document Library',
@@ -165,6 +168,7 @@
     $('#sidebar').classList.remove('open');
     if (viewId === 'compare') refreshCompareSelects();
     if (viewId === 'history') renderHistory();
+    if (viewId === 'agent') loadCheckpoints();
   }
 
   function switchTab(tabId) {
@@ -197,10 +201,11 @@
   }
 
   function renderActiveDocument(payload) {
-    const { document: doc, chunks = [], entities = null } = payload;
+    const { document: doc, chunks = [], entities = null, probe = null } = payload;
     state.currentDoc = doc;
     state.currentChunks = chunks;
     state.currentEntities = entities;
+    state.currentProbe = probe;
 
     $('#studio-empty').classList.add('hidden');
     $('#inspector-content').classList.remove('hidden');
@@ -251,8 +256,9 @@
     // Chunks
     renderChunks(chunks);
 
-    // Entities
+    // Entities & Probe
     renderEntities(entities);
+    renderProbe(probe);
 
     // Blocks
     const blocksEl = $('#blocks-view');
@@ -329,6 +335,166 @@
     }
 
     el.innerHTML = html;
+  }
+
+  function renderProbe(probe) {
+    const badge = $('#count-probe');
+    const el = $('#probe-view');
+    if (!probe) {
+      badge.textContent = '—';
+      el.innerHTML = '<p style="color:var(--text-muted)">No probe report available yet.</p>';
+      return;
+    }
+    const score = probe.overall_score ?? 0;
+    const pii = probe.pii || {};
+    const q = probe.quality || {};
+    const r = probe.risk || {};
+    badge.textContent = `${score}`;
+
+    const lang = q.language_breakdown || {};
+    const piiFindings = pii.findings || [];
+    const riskFlags = r.flags || [];
+
+    let html = `
+      <div class="entity-box">
+        <h3>Overall Probe Score</h3>
+        <div class="probe-score-big">${score}<span style="font-size:15px;color:var(--text-muted);font-weight:500"> / 100</span></div>
+        <div class="score-pills" style="margin:8px 0">
+          <span class="badge badge-ready">Grade ${escapeHtml(q.grade || '—')}</span>
+          <span class="badge ${pii.risk_level === 'high' ? 'diff-del' : 'badge-license'}">PII: ${escapeHtml((pii.risk_level || 'low').toUpperCase())} (${pii.total_findings || 0})</span>
+          <span class="badge ${r.risk_level === 'high' ? 'diff-del' : 'badge-optional'}">Risk: ${escapeHtml((r.risk_level || 'low').toUpperCase())}</span>
+        </div>
+        <p style="margin:0;font-size:12.5px;color:var(--text-secondary)">${escapeHtml(probe.summary || '')}</p>
+      </div>
+      <div class="entity-box">
+        <h3>Quality &amp; Language Breakdown</h3>
+        <div class="kv-list">
+          <div class="kv-row"><span class="kv-key">Quality Score</span><span class="kv-val">${q.quality_score ?? 0} / 100</span></div>
+          <div class="kv-row"><span class="kv-key">Latin / English</span><span class="kv-val">${lang.latin_pct ?? 0}%</span></div>
+          <div class="kv-row"><span class="kv-key">Devanagari / Hindi</span><span class="kv-val">${lang.devanagari_pct ?? 0}%</span></div>
+          <div class="kv-row"><span class="kv-key">Duplicate Line Ratio</span><span class="kv-val">${Math.round((q.duplicate_line_ratio || 0) * 100)}%</span></div>
+          <div class="kv-row"><span class="kv-key">Headings / Tables / Formulas</span><span class="kv-val">${q.heading_count || 0} / ${q.table_count || 0} / ${q.formula_count || 0}</span></div>
+        </div>
+      </div>
+    `;
+
+    if (r.math_check) {
+      const m = r.math_check;
+      html += `<div class="entity-box">
+        <h3>Invoice Math Verification</h3>
+        <div class="kv-list">
+          <div class="kv-row"><span class="kv-key">Status</span><span class="kv-val" style="color:${m.math_verified ? 'var(--success)' : 'var(--danger)'}">${m.math_verified ? 'VERIFIED ✓' : 'MISMATCH ⚠'}</span></div>
+          <div class="kv-row"><span class="kv-key">Subtotal</span><span class="kv-val">${escapeHtml(m.subtotal)}</span></div>
+          <div class="kv-row"><span class="kv-key">Tax Total</span><span class="kv-val">${escapeHtml(m.tax)}</span></div>
+          <div class="kv-row"><span class="kv-key">Grand Total</span><span class="kv-val">${escapeHtml(m.grand_total)}</span></div>
+          <div class="kv-row"><span class="kv-key">Discrepancy</span><span class="kv-val">${escapeHtml(m.discrepancy)}</span></div>
+        </div>
+      </div>`;
+    }
+
+    if (r.clause_check) {
+      const c = r.clause_check;
+      html += `<div class="entity-box">
+        <h3>Contract Clause Audit (${c.coverage_pct ?? 0}%)</h3>
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">Present:</div>
+        <div class="chip-list" style="margin-bottom:10px">${(c.present_clauses || []).map((x) => `<span class="badge badge-ready">${escapeHtml(x)}</span>`).join('') || '—'}</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px">Missing:</div>
+        <div class="chip-list">${(c.missing_clauses || []).map((x) => `<span class="badge diff-del">${escapeHtml(x)}</span>`).join('') || '<span class="badge badge-ready">None</span>'}</div>
+      </div>`;
+    }
+
+    html += `<div class="entity-box" style="grid-column:1 / -1">
+      <h3>Risk &amp; Anomaly Flags (${riskFlags.length})</h3>
+      ${riskFlags.length ? riskFlags.map((f) => `<div class="flag-row flag-${escapeHtml(f.severity || 'low')}"><strong>${escapeHtml((f.severity || 'low').toUpperCase())}</strong> · ${escapeHtml(f.code || '')}: ${escapeHtml(f.message || '')}</div>`).join('') : '<p style="margin:0;color:var(--success);font-size:13px">No risk flags detected.</p>'}
+    </div>`;
+
+    html += `<div class="entity-box" style="grid-column:1 / -1">
+      <h3>PII &amp; Secret Redaction Probe (${piiFindings.length} findings)</h3>
+      ${piiFindings.length ? `<div class="chip-list" style="margin-bottom:12px">${piiFindings.slice(0, 20).map((f) => `<span class="chip">[${escapeHtml(f.type)}] ${escapeHtml(f.masked_value)}</span>`).join('')}</div>` : '<p style="margin:0 0 8px;color:var(--success);font-size:13px">No sensitive PII detected.</p>'}
+      ${pii.redacted_preview ? `<pre class="code-view" style="max-height:220px">${escapeHtml(pii.redacted_preview)}</pre>` : ''}
+    </div>`;
+
+    el.innerHTML = html;
+  }
+
+  function renderAgentRun(run) {
+    const out = $('#agent-output');
+    out.classList.remove('hidden');
+    const route = run.supervisor_route || {};
+    const ctx = run.context_stats || {};
+    const trace = run.trace || [];
+    const citations = run.citations || [];
+    const utilPct = Math.min(100, Math.round(ctx.utilization_pct || 0));
+
+    out.innerHTML = `
+      <div class="card">
+        <div class="row-between" style="margin-bottom:12px">
+          <div>
+            <h2 style="margin:0;font-family:var(--font-display);font-size:17px">Grounded Agent Answer</h2>
+            <p style="margin:2px 0 0;font-size:12px;color:var(--text-muted)">Run ID: <code>${escapeHtml(run.run_id || '—')}</code> · ${Math.round(run.duration_ms || 0)} ms · Checkpointed in SQLite ✓</p>
+          </div>
+          <div class="score-pills">
+            <span class="badge badge-ready">${escapeHtml(route.agent_role || 'rag_qa_analyst')}</span>
+            <span class="badge badge-license">Temp ${escapeHtml(run.config?.temperature ?? 0.2)}</span>
+          </div>
+        </div>
+        <article class="doc-preview">${renderMarkdown(run.answer || '')}</article>
+        ${citations.length ? `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+          <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:6px">Sources Cited (${citations.length}):</div>
+          <div class="chip-list">${citations.map((c) => `<span class="chip">[${c.index}] ${escapeHtml(c.filename)} p.${c.page}</span>`).join('')}</div>
+        </div>` : ''}
+      </div>
+
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px">
+          <h3 style="margin:0;font-size:14.5px">Execution Trace (Supervisor → Planner → Tool Calls)</h3>
+          <span style="font-size:12px;color:var(--text-muted)">Context Window: ${ctx.used_tokens || 0} / ${ctx.max_tokens || run.config?.max_context_tokens || 1200} tokens (${utilPct}%)</span>
+        </div>
+        <div class="ctx-bar" style="margin-bottom:14px"><div class="ctx-bar-fill" style="width:${utilPct}%"></div></div>
+        <div class="trace-list">
+          ${trace.map((t, i) => `
+            <div class="trace-step">
+              <div class="trace-num">${i + 1}</div>
+              <div>
+                <strong>${escapeHtml(t.tool)}</strong> <span class="badge ${t.status === 'ok' ? 'badge-ready' : 'diff-del'}">${escapeHtml(t.status || 'ok')}</span>
+                <div style="color:var(--text-secondary);margin-top:3px">${escapeHtml(t.summary || '')}</div>
+              </div>
+              <span style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-muted)">${Math.round(t.duration_ms || 0)} ms</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  async function loadCheckpoints() {
+    try {
+      const res = await api('/api/agent/checkpoints');
+      const data = await res.json();
+      state.checkpoints = data.runs || [];
+      $('#checkpoints-count').textContent = state.checkpoints.length;
+      const el = $('#checkpoints-list');
+      if (!state.checkpoints.length) {
+        el.innerHTML = '<p style="color:var(--text-muted)">No checkpointed runs yet. Execute an Agent Probe above!</p>';
+        return;
+      }
+      el.innerHTML = state.checkpoints.map((r) => `
+        <div class="history-row">
+          <div class="history-info">
+            <strong>${escapeHtml(r.query)}</strong>
+            <span>Route: ${escapeHtml(r.supervisor_route?.agent_role || '—')} · ${Math.round(r.duration_ms || 0)} ms · ID: ${escapeHtml(r.run_id)}</span>
+          </div>
+          <button class="btn btn-secondary btn-sm" data-open-run="${escapeHtml(r.run_id)}">Replay</button>
+        </div>
+      `).join('');
+      $$('[data-open-run]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const rRes = await api(`/api/agent/checkpoints/${encodeURIComponent(btn.dataset.openRun)}`);
+          renderAgentRun(await rRes.json());
+          toast('Checkpointed run replayed');
+        });
+      });
+    } catch (_) {}
   }
 
   async function processFiles(files) {
@@ -583,25 +749,84 @@
       });
     });
 
-    // Search
+    // Hybrid RAG Search (BM25 + Vector RRF + Rerank)
     $('#search-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const q = $('#search-input').value.trim();
       if (!q) return;
-      const res = await api(`/api/search?q=${encodeURIComponent(q)}&top_k=10`);
+      const res = await api('/api/rag/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: q, top_k: 8, use_rerank: true, max_context_tokens: 1200 }),
+      });
       const data = await res.json();
-      $('#search-meta').textContent = `Found ${data.hits.length} result(s) across ${data.stats.documents} indexed document(s) (${data.stats.chunks} chunks).`;
+      const ctx = data.context || {};
+      $('#search-meta').textContent = `Hybrid RRF + Rerank returned ${data.hits.length} hit(s) across ${data.stats.documents ?? 0} doc(s) · Context packed: ${ctx.used_tokens || 0}/${ctx.max_tokens || 1200} tokens (${Math.round(ctx.utilization_pct || 0)}%).`;
       $('#search-results').innerHTML = data.hits.length
         ? data.hits.map((h) => `
           <div class="search-hit">
             <div class="hit-top">
               <strong>${escapeHtml(h.filename)}${h.heading ? ` · ${escapeHtml(h.heading)}` : ''} <span style="color:var(--text-muted);font-weight:400">(p.${h.page})</span></strong>
-              <span class="score-badge">Score ${h.score.toFixed(2)}</span>
+              <div class="score-pills">
+                ${h.bm25_rank ? `<span class="badge badge-optional">BM25 #${h.bm25_rank}</span>` : ''}
+                ${h.vector_rank ? `<span class="badge badge-license">Vec #${h.vector_rank}</span>` : ''}
+                <span class="score-badge">Rerank ${(h.rerank_score ?? h.rrf_score ?? 0).toFixed(3)}</span>
+              </div>
             </div>
-            <div style="font-size:13px;color:var(--text-secondary)">${escapeHtml(h.snippet)}</div>
+            <div style="font-size:13px;color:var(--text-secondary)">${escapeHtml(h.snippet || h.text || '')}</div>
           </div>
         `).join('')
-        : '<p style="color:var(--text-muted)">No matches found. Try processing more sample documents first.</p>';
+        : '<p style="color:var(--text-muted)">No matches found. Process a document or load samples first.</p>';
+    });
+
+    // Agent Probe Lab controls
+    $('#agent-temperature').addEventListener('input', (e) => { $('#agent-temp-val').textContent = e.target.value; });
+    $('#agent-max-tokens').addEventListener('input', (e) => { $('#agent-ctx-val').textContent = e.target.value; });
+    $$('.agent-quick').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('#agent-query').value = btn.dataset.q;
+        $('#agent-form').requestSubmit();
+      });
+    });
+    $('#agent-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const query = $('#agent-query').value.trim();
+      if (!query) return;
+      const btn = $('#btn-agent-run');
+      btn.disabled = true;
+      btn.textContent = 'Running...';
+      try {
+        const res = await api('/api/agent/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query,
+            doc_id: state.currentDoc ? state.currentDoc.doc_id : null,
+            config: {
+              system_prompt: $('#agent-system-prompt').value,
+              temperature: parseFloat($('#agent-temperature').value),
+              max_context_tokens: parseInt($('#agent-max-tokens').value, 10),
+              use_rerank: $('#agent-rerank').checked,
+              use_supervisor: $('#agent-supervisor').checked,
+              use_planner: $('#agent-planner').checked,
+            },
+          }),
+        });
+        const run = await res.json();
+        renderAgentRun(run);
+        await loadCheckpoints();
+        toast(`Agent Probe completed (${Math.round(run.duration_ms || 0)} ms)`);
+      } catch (err) {
+        toast(`Agent error: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run Agent Probe';
+      }
+    });
+    $('#btn-clear-checkpoints').addEventListener('click', async () => {
+      await api('/api/agent/checkpoints', { method: 'DELETE' });
+      await loadCheckpoints();
+      toast('Checkpoints cleared');
     });
 
     // Compare
@@ -659,7 +884,7 @@
       const cfg = await cfgRes.json();
       const saved = localStorage.getItem('docforge-branding');
       applyBranding(saved ? { ...cfg, ...JSON.parse(saved) } : cfg);
-      await Promise.all([loadEngines(), loadSamples(), loadHistory()]);
+      await Promise.all([loadEngines(), loadSamples(), loadHistory(), loadCheckpoints()]);
     } catch (err) {
       toast(`Startup error: ${err.message}`);
     }
