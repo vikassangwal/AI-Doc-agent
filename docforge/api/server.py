@@ -21,8 +21,10 @@ from docforge.agents import (
     SupervisorAgent,
     build_default_registry,
 )
+from docforge.agents.llm_provider import generate_llm_answer, provider_status
 from docforge.core.config import settings
 from docforge.core.schema import ChunkResult, DocumentResult, EntityExtraction, ProcessingOptions
+from docforge.core.store import SQLiteDocumentStore
 from docforge.engines import engine_router
 from docforge.pipeline import (
     chunk_document,
@@ -66,9 +68,12 @@ app.add_middleware(
 if WEB_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 
-# Session document store + persistent Vector DB + Checkpointer + Agent Orchestrator
-_DOCS: dict[str, dict[str, Any]] = {}
+# Persistent SQLite document store + Vector DB + Checkpointer + Agent Orchestrator
+_DOC_STORE = SQLiteDocumentStore(db_path=DATA_DIR / "docforge_docs.db")
+_DOCS: dict[str, dict[str, Any]] = _DOC_STORE.load_all()
 _RETRIEVER = HybridRetriever(db_path=DATA_DIR / "docforge_vectors.db")
+for _rec in _DOCS.values():
+    _RETRIEVER.lexical_index.add_document(_rec["document"], _rec["chunks"])
 _CHECKPOINTER = SQLiteCheckpointer(db_path=DATA_DIR / "docforge_checkpoints.db")
 _TOOL_REGISTRY = build_default_registry(
     docs_store=_DOCS,
@@ -163,6 +168,7 @@ def _store_and_return(doc: DocumentResult, options: ProcessingOptions) -> dict[s
         "probe": probe,
     }
     _DOCS[doc.doc_id] = payload
+    _DOC_STORE.save(doc, chunks, entities, probe)
     _RETRIEVER.index_document(doc, chunks)
     return {
         "document": doc.model_dump(),
@@ -178,6 +184,14 @@ def serve_index():
     if not index_file.exists():
         return PlainTextResponse("DocForge AI Web UI not found.", status_code=404)
     return FileResponse(str(index_file))
+
+
+@app.get("/workspace")
+def serve_workspace():
+    ws_file = WEB_DIR / "workspace.html"
+    if not ws_file.exists():
+        return PlainTextResponse("3-Pane Pro Workspace not found.", status_code=404)
+    return FileResponse(str(ws_file))
 
 
 @app.get("/api/health")
@@ -289,6 +303,7 @@ def rechunk(body: ChunkRequest) -> dict[str, Any]:
         strategy=body.strategy,
     )
     record["chunks"] = chunks
+    _DOC_STORE.update_chunks(body.doc_id, chunks)
     _RETRIEVER.index_document(doc, chunks)
     return {"doc_id": body.doc_id, "chunks": [c.model_dump() for c in chunks]}
 
@@ -345,16 +360,35 @@ def list_agent_tools() -> dict[str, Any]:
     return {"tools": _TOOL_REGISTRY.list_tools()}
 
 
+@app.get("/api/agent/providers")
+def list_llm_providers() -> dict[str, Any]:
+    return {"providers": provider_status()}
+
+
 @app.post("/api/agent/run")
 def run_agent(body: AgentRunRequest) -> dict[str, Any]:
     if not body.query.strip():
         raise HTTPException(status_code=400, detail="Query cannot be empty")
-    return _PLANNER.run(
+    result = _PLANNER.run(
         query=body.query.strip(),
         config=body.config,
         doc_id=body.doc_id,
         doc_id_b=body.doc_id_b,
     )
+    if body.config.provider and body.config.provider.lower() != "local-deterministic":
+        ctx_text = result.get("context_stats", {}).get("context_text", "")
+        if not ctx_text and result.get("citations"):
+            ctx_text = "\n".join(
+                f"[{c.get('index', i+1)}] {c.get('filename','')}: {c.get('snippet','')}"
+                for i, c in enumerate(result["citations"])
+            )
+        llm_text, llm_status = generate_llm_answer(body.query.strip(), ctx_text, body.config)
+        result["llm_provider_status"] = llm_status
+        if llm_text:
+            result["answer"] = llm_text
+    else:
+        result["llm_provider_status"] = "local-deterministic"
+    return result
 
 
 @app.get("/api/agent/checkpoints")
@@ -420,6 +454,7 @@ def get_history_item(doc_id: str) -> dict[str, Any]:
 @app.delete("/api/history")
 def clear_history() -> dict[str, str]:
     _DOCS.clear()
+    _DOC_STORE.clear()
     _RETRIEVER.clear()
     return {"status": "cleared"}
 

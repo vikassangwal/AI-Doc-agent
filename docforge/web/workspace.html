@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocForge 3-Pane Pro Workspace</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M10 8h8l4 4v12H10z' fill='none' stroke='white' stroke-width='2.2'/%3E%3Cpath d='M13 17h6M13 21h6' stroke='white' stroke-width='2'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f4f6f9; --card: #fff; --sub: #f8fafc; --border: #e2e8f0;
+      --text: #0f172a; --muted: #64748b; --primary: #0f766e; --primary-fg: #fff;
+      --link: #0284c7; --ok: #047857; --warn: #b45309; --err: #be123c;
+      --radius: 12px; --font: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120; --card: #111827; --sub: #172033; --border: #1f2937;
+      --text: #f1f5f9; --muted: #94a3b8; --primary: #14b8a6; --primary-fg: #042f2e;
+      --link: #38bdf8; --ok: #34d399; --warn: #fbbf24; --err: #fb7185;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--text); font-size: 13px; }
+    .shell { max-width: 1480px; margin: 0 auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .bar { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo { width: 34px; height: 34px; border-radius: 9px; background: var(--primary); color: var(--primary-fg); display: grid; place-items: center; font-weight: 800; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn, select, input, textarea { font: 500 12.5px var(--font); border-radius: 8px; border: 1px solid var(--border); background: var(--sub); color: var(--text); padding: 6px 10px; outline: none; }
+    .btn { cursor: pointer; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+    .btn:hover, select:focus, input:focus, textarea:focus { border-color: var(--primary); }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .badge { font-family: var(--mono); font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--sub); }
+    .badge-ok { color: var(--ok); } .badge-warn { color: var(--warn); } .badge-err { color: var(--err); }
+    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
+    .pane { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+    .pane-head { padding: 9px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--sub); }
+    .pane-body { padding: 12px; max-height: 70vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+    .tab { padding: 4px 9px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-weight: 600; font-size: 12px; cursor: pointer; }
+    .tab.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .block { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--sub); font-size: 12.5px; cursor: pointer; transition: border-color 0.15s; }
+    .block:hover, .block.active { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); }
+    .field-card { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--sub); display: flex; flex-direction: column; gap: 5px; }
+    .field-card.flagged { border-color: var(--err); }
+    .field-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .field-card input { width: 100%; background: var(--card); font-family: var(--mono); font-size: 12px; }
+    .msg { padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--sub); line-height: 1.5; white-space: pre-wrap; }
+    .msg.user { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); align-self: flex-end; max-width: 85%; }
+    .cite { font-family: var(--mono); font-size: 11px; color: var(--link); border: 1px solid var(--border); background: var(--card); border-radius: 4px; padding: 1px 5px; cursor: pointer; }
+    pre { margin: 0; font-family: var(--mono); font-size: 11.5px; background: var(--sub); border: 1px solid var(--border); border-radius: 8px; padding: 10px; overflow-x: auto; white-space: pre-wrap; }
+    .toast { position: fixed; bottom: 16px; left: 16px; background: var(--primary); color: var(--primary-fg); padding: 8px 14px; border-radius: 8px; font-weight: 600; font-size: 12.5px; display: none; z-index: 99; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="bar">
+      <div class="brand">
+        <div class="logo">D</div>
+        <div>
+          <strong style="font-size:14.5px">DocForge 3-Pane Pro</strong>
+          <div style="font-size:11.5px;color:var(--muted)">Live Connected to SQLite Persistence · Hybrid RRF · HITL · LLM Providers</div>
+        </div>
+      </div>
+      <div class="controls">
+        <a class="btn" href="/">← Classic Studio</a>
+        <label class="btn" style="cursor:pointer">
+          Upload <input id="file-in" type="file" hidden accept=".pdf,.docx,.xlsx,.csv,.html,.md,.json,.txt" />
+        </label>
+        <select id="doc-select"><option value="">Load sample / library...</option></select>
+        <span id="probe-pill" class="badge">Probe —</span>
+        <button class="btn" id="btn-theme">Theme</button>
+        <select id="export-sel">
+          <option value="">Export ▾</option>
+          <option value="markdown">Markdown (.md)</option>
+          <option value="json">JSON (.json)</option>
+          <option value="csv">Tables CSV (.csv)</option>
+          <option value="redacted">PII Redacted (.txt)</option>
+          <option value="probe-html">Probe Audit Report (.html)</option>
+        </select>
+        <button class="btn btn-primary" id="btn-save-review">Save &amp; Approve ✓</button>
+      </div>
+    </header>
+
+    <main class="grid">
+      <!-- PANE 1: Source Blocks & Redaction -->
+      <section class="pane">
+        <div class="pane-head">
+          <strong>1. Source Document</strong>
+          <div class="tabs">
+            <button class="tab active" data-src="blocks">Blocks</button>
+            <button class="tab" data-src="redact">Redact PII</button>
+          </div>
+        </div>
+        <div class="pane-body" id="pane-source">
+          <div style="color:var(--muted)">Upload a file or select a document from the top dropdown to begin.</div>
+        </div>
+      </section>
+
+      <!-- PANE 2: Extracted Schema & HITL / Tables / Raw -->
+      <section class="pane">
+        <div class="pane-head">
+          <div class="tabs">
+            <button class="tab active" data-mid="hitl">Schema &amp; HITL</button>
+            <button class="tab" data-mid="tables">Tables</button>
+            <button class="tab" data-mid="probe">Probe</button>
+          </div>
+          <span id="hitl-count" class="badge">0/0 ✓</span>
+        </div>
+        <div class="pane-body" id="pane-mid">
+          <div style="color:var(--muted)">Key-value fields, invoice math checks, and HITL verification will appear here.</div>
+        </div>
+      </section>
+
+      <!-- PANE 3: Live Agent Chat & Trace -->
+      <section class="pane">
+        <div class="pane-head">
+          <div class="tabs">
+            <button class="tab active" data-rt="chat">Agent Chat</button>
+            <button class="tab" data-rt="trace">Live Trace</button>
+          </div>
+          <select id="provider-sel" style="padding:3px 7px;font-size:11.5px">
+            <option value="local-deterministic">Offline Local</option>
+            <option value="ollama">Ollama</option>
+            <option value="openai">OpenAI</option>
+            <option value="gemini">Gemini</option>
+          </select>
+        </div>
+        <div class="pane-body">
+          <div id="rt-chat" style="display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;flex-wrap:wrap;gap:5px">
+              <button class="btn quick" data-q="Audit PII, PAN, GSTIN, and secrets">PII Audit</button>
+              <button class="btn quick" data-q="Verify invoice math, subtotal, GST tax, and grand total">Verify Math</button>
+              <button class="btn quick" data-q="Summarize key findings with citations">Summary</button>
+            </div>
+            <div id="chat-log" style="display:flex;flex-direction:column;gap:8px;min-height:180px"></div>
+            <form id="chat-form" style="display:flex;gap:6px;margin-top:4px">
+              <input id="chat-in" style="flex:1;min-width:0" placeholder="Ask live Agent Probe..." />
+              <button class="btn btn-primary" type="submit">Ask</button>
+            </form>
+          </div>
+          <div id="rt-trace" class="hidden" style="display:flex;flex-direction:column;gap:8px">
+            <div style="color:var(--muted)">Run an Agent query to inspect live Supervisor → Planner → Tool execution trace.</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = { payload: null, reviewFields: [], srcMode: 'blocks', midMode: 'hitl', lastRun: null };
+    const $ = (s) => document.querySelector(s);
+    const $$ = (s) => Array.from(document.querySelectorAll(s));
+    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; setTimeout(() => t.style.display = 'none', 2300); }
+
+    async function api(url, opts) {
+      const r = await fetch(url, opts);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    }
+
+    async function loadDocList() {
+      const [hist, samp] = await Promise.all([api('/api/history'), api('/api/samples')]);
+      const sel = $('#doc-select');
+      const cur = state.payload?.document?.doc_id || '';
+      let html = '<option value="">Select or load sample...</option>';
+      if (hist.documents.length) {
+        html += '<optgroup label="Library (SQLite)">' + hist.documents.map(d => `<option value="id:${esc(d.doc_id)}" ${d.doc_id===cur?'selected':''}>${esc(d.filename)} (${d.overall_score ?? '—'})</option>`).join('') + '</optgroup>';
+      }
+      if (samp.samples.length) {
+        html += '<optgroup label="Samples">' + samp.samples.map(s => `<option value="sample:${esc(s.filename)}">${esc(s.label)}</option>`).join('') + '</optgroup>';
+      }
+      sel.innerHTML = html;
+    }
+
+    function buildReviewFields(payload, saved) {
+      const mapSaved = Object.fromEntries((saved?.fields || []).map(f => [f.key, f]));
+      const kvs = Object.entries(payload.entities?.key_values || {}).slice(0, 14);
+      return kvs.map(([k, v]) => {
+        const s = mapSaved[k];
+        return { key: k, value: s ? s.value : String(v), status: s ? s.status : 'pending' };
+      });
+    }
+
+    async function activatePayload(payload) {
+      state.payload = payload;
+      const docId = payload.document.doc_id;
+      let saved = null;
+      try { saved = await api(`/api/review/${docId}`); } catch (_) {}
+      state.reviewFields = buildReviewFields(payload, saved);
+      const score = payload.probe?.overall_score ?? '—';
+      $('#probe-pill').textContent = `Probe ${score}/100`;
+      $('#probe-pill').className = 'badge ' + (score >= 80 ? 'badge-ok' : score >= 60 ? 'badge-warn' : 'badge-err');
+      renderSource();
+      renderMid();
+      await loadDocList();
+    }
+
+    function renderSource() {
+      const el = $('#pane-source');
+      if (!state.payload) return;
+      if (state.srcMode === 'redact') {
+        const red = state.payload.probe?.pii?.redacted_preview || 'No redacted preview.';
+        el.innerHTML = `<pre>${esc(red)}</pre>`;
+        return;
+      }
+      const blocks = state.payload.document?.blocks || [];
+      el.innerHTML = blocks.slice(0, 40).map((b, i) => `
+        <div class="block" data-bidx="${i}">
+          <div style="font-size:10.5px;color:var(--muted);font-family:var(--mono)">${esc(b.type.toUpperCase())} · p.${b.page}</div>
+          <div>${esc(b.text)}</div>
+        </div>
+      `).join('') || `<pre>${esc(state.payload.document?.plain_text || '')}</pre>`;
+    }
+
+    function renderMid() {
+      const el = $('#pane-mid');
+      if (!state.payload) return;
+      const verified = state.reviewFields.filter(f => f.status === 'verified').length;
+      $('#hitl-count').textContent = `${verified}/${state.reviewFields.length} ✓`;
+
+      if (state.midMode === 'tables') {
+        const tables = state.payload.document?.tables || [];
+        el.innerHTML = tables.length ? tables.map((t, idx) => `
+          <div><strong>Table ${idx+1}</strong><pre>${esc(JSON.stringify({ headers: t.headers, rows: t.rows }, null, 2))}</pre></div>
+        `).join('') : '<div style="color:var(--muted)">No tables detected.</div>';
+        return;
+      }
+      if (state.midMode === 'probe') {
+        const p = state.payload.probe || {};
+        el.innerHTML = `<pre>${esc(JSON.stringify(p, null, 2))}</pre>`;
+        return;
+      }
+      // HITL
+      const math = state.payload.probe?.risk?.math_check;
+      const banner = math ? `<div class="block" style="border-color:${math.math_verified?'var(--ok)':'var(--err)'}"><strong>Invoice Math:</strong> ${math.math_verified?'VERIFIED ✓':'MISMATCH ⚠'} (Discrepancy: ${esc(math.discrepancy)})</div>` : '';
+      el.innerHTML = banner + (state.reviewFields.map((f, i) => `
+        <div class="field-card ${f.status==='flagged'?'flagged':''}">
+          <div class="field-row">
+            <strong>${esc(f.key)}</strong>
+            <div style="display:flex;gap:4px">
+              <button class="btn" data-fl="${i}" style="${f.status==='flagged'?'color:var(--err)':''}">⚑</button>
+              <button class="btn" data-vf="${i}" style="${f.status==='verified'?'color:var(--ok)':''}">✓</button>
+            </div>
+          </div>
+          <input data-in="${i}" value="${esc(f.value)}" />
+        </div>
+      `).join('') || '<div style="color:var(--muted)">No key-value fields extracted for this document.</div>');
+      $$('[data-in]').forEach(inp => inp.addEventListener('input', e => state.reviewFields[+e.target.dataset.in].value = e.target.value));
+      $$('[data-vf]').forEach(b => b.addEventListener('click', () => { const f = state.reviewFields[+b.dataset.vf]; f.status = f.status==='verified'?'pending':'verified'; renderMid(); }));
+      $$('[data-fl]').forEach(b => b.addEventListener('click', () => { const f = state.reviewFields[+b.dataset.fl]; f.status = f.status==='flagged'?'pending':'flagged'; renderMid(); }));
+    }
+
+    function renderTrace(run) {
+      const el = $('#rt-trace');
+      if (!run) return;
+      el.innerHTML = `
+        <div class="block"><strong>Route:</strong> ${esc(run.supervisor_route?.agent_role)} · <strong>Provider:</strong> ${esc(run.llm_provider_status || 'local-deterministic')} · ${Math.round(run.duration_ms||0)}ms</div>
+        ${(run.trace || []).map((t,i) => `<div class="block"><strong>${i+1}. ${esc(t.tool)}</strong> (${Math.round(t.duration_ms||0)}ms)<div style="color:var(--muted)">${esc(t.summary)}</div></div>`).join('')}
+        <pre>${esc(JSON.stringify(run.context_stats || {}, null, 2))}</pre>
+      `;
+    }
+
+    async function askAgent(query) {
+      if (!query.trim()) return;
+      const log = $('#chat-log');
+      log.insertAdjacentHTML('beforeend', `<div class="msg user">${esc(query)}</div>`);
+      try {
+        const run = await api('/api/agent/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query,
+            doc_id: state.payload?.document?.doc_id || null,
+            config: { provider: $('#provider-sel').value, temperature: 0.2, max_context_tokens: 1200, use_rerank: true, use_supervisor: true, use_planner: true },
+          }),
+        });
+        state.lastRun = run;
+        const cites = (run.citations || []).map(c => `<span class="cite">[${c.index}] ${esc(c.filename)} p.${c.page}</span>`).join(' ');
+        log.insertAdjacentHTML('beforeend', `<div class="msg">${esc(run.answer)}${cites ? '\n\n' + cites : ''}</div>`);
+        renderTrace(run);
+        toast(`Answered via ${run.llm_provider_status || 'local'}`);
+      } catch (err) { toast('Agent error: ' + err.message); }
+    }
+
+    // Events
+    $('#btn-theme').addEventListener('click', () => {
+      document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+    $('#doc-select').addEventListener('change', async (e) => {
+      const val = e.target.value;
+      if (!val) return;
+      try {
+        const data = val.startsWith('sample:')
+          ? await api(`/api/samples/${encodeURIComponent(val.slice(7))}/process`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' })
+          : await api(`/api/history/${encodeURIComponent(val.slice(3))}`);
+        await activatePayload(data);
+        toast(`Loaded ${data.document.metadata.filename}`);
+      } catch (err) { toast('Load failed: ' + err.message); }
+    });
+    $('#file-in').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('options_json', '{}');
+      try {
+        const data = await api('/api/process', { method: 'POST', body: fd });
+        await activatePayload(data);
+        toast(`Parsed ${file.name}`);
+      } catch (err) { toast('Upload failed: ' + err.message); }
+      e.target.value = '';
+    });
+    $('#export-sel').addEventListener('change', (e) => {
+      const fmt = e.target.value;
+      if (!fmt || !state.payload) return;
+      window.location.href = `/api/export/${state.payload.document.doc_id}/${fmt}`;
+      e.target.value = '';
+      toast(`Exporting ${fmt}...`);
+    });
+    $('#btn-save-review').addEventListener('click', async () => {
+      if (!state.payload) return toast('Load a document first');
+      state.reviewFields.forEach(f => f.status = 'verified');
+      await api(`/api/review/${state.payload.document.doc_id}`, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ approved: true, fields: state.reviewFields, reviewer_note: 'Approved in 3-Pane Pro Workspace' }),
+      });
+      renderMid();
+      toast('Saved & approved to disk ✓');
+    });
+    $$('[data-src]').forEach(b => b.addEventListener('click', () => { state.srcMode = b.dataset.src; $$('[data-src]').forEach(x=>x.classList.toggle('active',x===b)); renderSource(); }));
+    $$('[data-mid]').forEach(b => b.addEventListener('click', () => { state.midMode = b.dataset.mid; $$('[data-mid]').forEach(x=>x.classList.toggle('active',x===b)); renderMid(); }));
+    $$('[data-rt]').forEach(b => b.addEventListener('click', () => {
+      $$('[data-rt]').forEach(x=>x.classList.toggle('active',x===b));
+      $('#rt-chat').classList.toggle('hidden', b.dataset.rt !== 'chat');
+      $('#rt-trace').classList.toggle('hidden', b.dataset.rt !== 'trace');
+    }));
+    $$('.quick').forEach(b => b.addEventListener('click', () => askAgent(b.dataset.q)));
+    $('#chat-form').addEventListener('submit', e => { e.preventDefault(); askAgent($('#chat-in').value); $('#chat-in').value = ''; });
+
+    (async () => {
+      await loadDocList();
+      const hist = await api('/api/history');
+      if (hist.documents.length) {
+        const first = await api(`/api/history/${hist.documents[0].doc_id}`);
+        await activatePayload(first);
+      }
+    })();
+  </script>
+</body>
+</html>
