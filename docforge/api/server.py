@@ -125,6 +125,28 @@ class AgentRunRequest(BaseModel):
     config: AgentConfig = AgentConfig()
 
 
+class ReviewUpdate(BaseModel):
+    approved: bool = False
+    fields: list[dict[str, Any]] = []
+    reviewer_note: str = ""
+
+
+_REVIEWS_PATH = DATA_DIR / "docforge_reviews.json"
+
+
+def _load_reviews() -> dict[str, Any]:
+    if _REVIEWS_PATH.exists():
+        try:
+            return json.loads(_REVIEWS_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+    return {}
+
+
+def _save_reviews(reviews: dict[str, Any]) -> None:
+    _REVIEWS_PATH.write_text(json.dumps(reviews, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
 def _store_and_return(doc: DocumentResult, options: ProcessingOptions) -> dict[str, Any]:
     chunks: list[ChunkResult] = chunk_document(
         doc,
@@ -402,6 +424,30 @@ def clear_history() -> dict[str, str]:
     return {"status": "cleared"}
 
 
+@app.get("/api/review/{doc_id}")
+def get_review(doc_id: str) -> dict[str, Any]:
+    if doc_id not in _DOCS:
+        raise HTTPException(status_code=404, detail="Document not found")
+    reviews = _load_reviews()
+    return reviews.get(doc_id, {"doc_id": doc_id, "approved": False, "fields": [], "reviewer_note": ""})
+
+
+@app.post("/api/review/{doc_id}")
+def save_review(doc_id: str, body: ReviewUpdate) -> dict[str, Any]:
+    if doc_id not in _DOCS:
+        raise HTTPException(status_code=404, detail="Document not found")
+    reviews = _load_reviews()
+    record = {
+        "doc_id": doc_id,
+        "approved": body.approved,
+        "fields": body.fields,
+        "reviewer_note": body.reviewer_note,
+    }
+    reviews[doc_id] = record
+    _save_reviews(reviews)
+    return record
+
+
 @app.get("/api/export/{doc_id}/{fmt}")
 def export_doc(doc_id: str, fmt: str) -> Response:
     rec = _DOCS.get(doc_id)
@@ -441,5 +487,42 @@ def export_doc(doc_id: str, fmt: str) -> Response:
             content=export_chunks_jsonl(doc, chunks),
             media_type="application/x-ndjson; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{stem}_chunks.jsonl"'},
+        )
+    if fmt_lower == "redacted":
+        probe = rec.get("probe") or run_full_probe(doc, entities=rec.get("entities"))
+        redacted_text = probe.get("pii", {}).get("redacted_preview", doc.plain_text)
+        return Response(
+            content=redacted_text,
+            media_type="text/plain; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{stem}_redacted.txt"'},
+        )
+    if fmt_lower in ("probe-html", "audit"):
+        probe = rec.get("probe") or run_full_probe(doc, entities=rec.get("entities"))
+        pii = probe.get("pii", {})
+        qual = probe.get("quality", {})
+        risk = probe.get("risk", {})
+        flags_html = "".join(
+            f"<li><strong>{f.get('severity','').upper()}</strong> [{f.get('code','')}] — {f.get('message','')}</li>"
+            for f in risk.get("flags", [])
+        ) or "<li>No risk flags detected.</li>"
+        report_html = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Probe Audit Report — {doc.metadata.filename}</title>
+<style>body{{font-family:Inter,system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 20px;color:#0f172a;line-height:1.5}}
+.card{{border:1px solid #e2e8f0;border-radius:12px;padding:18px;margin-bottom:16px;background:#f8fafc}}
+h1{{margin:0 0 4px}} .score{{font-size:32px;font-weight:800;color:#0f766e}} pre{{background:#fff;border:1px solid #e2e8f0;padding:12px;border-radius:8px;white-space:pre-wrap;font-size:12px}}</style>
+</head><body>
+<h1>DocForge AI — Probe Audit Report</h1>
+<p style="color:#64748b">Document: <strong>{doc.metadata.filename}</strong> · Engine: {doc.metadata.engine_used} · Words: {doc.metadata.word_count}</p>
+<div class="card"><div class="score">{probe.get('overall_score',0)} / 100</div><p>{probe.get('summary','')}</p></div>
+<div class="card"><h3>Quality Grade: {qual.get('grade','—')} ({qual.get('quality_score',0)}/100)</h3>
+<p>Tables: {qual.get('table_count',0)} · Headings: {qual.get('heading_count',0)} · Formulas: {qual.get('formula_count',0)}</p></div>
+<div class="card"><h3>Risk &amp; Anomaly Flags ({len(risk.get('flags',[]))})</h3><ul>{flags_html}</ul></div>
+<div class="card"><h3>PII Findings ({pii.get('total_findings',0)} · Risk: {pii.get('risk_level','low').upper()})</h3>
+<pre>{pii.get('redacted_preview','')}</pre></div>
+</body></html>"""
+        return Response(
+            content=report_html,
+            media_type="text/html; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{stem}_probe_audit.html"'},
         )
     raise HTTPException(status_code=400, detail=f"Unsupported export format: {fmt}")
