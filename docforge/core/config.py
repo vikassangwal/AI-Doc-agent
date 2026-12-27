@@ -13,7 +13,7 @@ class AppSettings(BaseModel):
         default_factory=lambda: os.getenv("DOCFORGE_APP_NAME", "DocForge AI")
     )
     author_name: str = Field(
-        default_factory=lambda: os.getenv("DOCFORGE_AUTHOR_NAME", "Your Name")
+        default_factory=lambda: os.getenv("DOCFORGE_AUTHOR_NAME", "Vikas Sangwal")
     )
     tagline: str = Field(
         default_factory=lambda: os.getenv(

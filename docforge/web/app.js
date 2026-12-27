@@ -13,7 +13,7 @@
     activeTab: 'preview',
     branding: {
       app_name: 'DocForge AI',
-      author_name: 'Your Name',
+      author_name: 'Vikas Sangwal',
       tagline: 'Unified AI Document Intelligence Studio',
     },
   };
