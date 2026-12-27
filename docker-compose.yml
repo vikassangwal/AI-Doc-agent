@@ -1,0 +1,25 @@
+services:
+  docforge-ai:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: docforge-ai:latest
+    container_name: docforge-ai
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - DOCFORGE_APP_NAME=${DOCFORGE_APP_NAME:-DocForge AI}
+      - DOCFORGE_AUTHOR_NAME=${DOCFORGE_AUTHOR_NAME:-Your Name}
+      - DOCFORGE_TAGLINE=${DOCFORGE_TAGLINE:-Unified AI Document Intelligence Studio}
+      - DOCFORGE_DEFAULT_ENGINE=${DOCFORGE_DEFAULT_ENGINE:-auto}
+      - DOCFORGE_DEFAULT_LANGUAGE=${DOCFORGE_DEFAULT_LANGUAGE:-auto}
+    volumes:
+      - ./samples:/app/samples:ro
+      - docforge_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  docforge_data:

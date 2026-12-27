@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "docforge-ai"
+version = "1.0.0"
+description = "Unified AI Document Processing Studio combining pluggable engines (Docling, PaddleOCR, MinerU, Marker, Unstructured, PyMuPDF/Native) with RAG chunking, structured extraction, offline semantic search, and an interactive Web UI."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Your Name", email = "you@example.com" }
+]
+keywords = ["document-ai", "ocr", "pdf", "rag", "docling", "paddleocr", "mineru", "marker", "fastapi"]
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.30.0",
+    "pydantic>=2.8.0",
+    "python-multipart>=0.0.9",
+    "pypdf>=5.0.0",
+    "python-docx>=1.1.0",
+    "openpyxl>=3.1.0",
+    "beautifulsoup4>=4.12.0",
+    "rich>=13.7.0",
+    "typer>=0.12.0",
+]
+
+[project.optional-dependencies]
+docling = ["docling>=2.0.0"]
+paddleocr = ["paddleocr>=2.8.0", "paddlepaddle>=2.6.0"]
+mineru = ["mineru>=1.0.0"]
+marker = ["marker-pdf>=1.0.0"]
+unstructured = ["unstructured>=0.15.0"]
+pymupdf = ["pymupdf>=1.24.0"]
+dev = ["pytest>=8.0.0", "httpx>=0.27.0"]
+all = [
+    "docling>=2.0.0",
+    "pymupdf>=1.24.0",
+    "pytest>=8.0.0",
+    "httpx>=0.27.0",
+]
+
+[project.scripts]
+docforge = "docforge.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["docforge*"]
+
+[tool.setuptools.package-data]
+docforge = ["web/*", "web/**/*"]

@@ -1,0 +1,8 @@
+Engine,Latency_ms,Table_F1,Hindi_OCR_Acc,GPU_Required,License
+Native (pypdf/docx/xlsx),145,0.72,0.89,No,MIT
+Docling,1850,0.924,0.84,No,MIT
+PaddleOCR-VL,1290,0.908,0.962,Recommended,Apache-2.0
+MinerU,2640,0.941,0.885,Yes,AGPL-3.0 / Apache components
+Marker,2180,0.916,0.910,Recommended,GPL-3.0 / OpenRAIL-M weights
+Unstructured,980,0.865,0.820,No,Apache-2.0
+PyMuPDF,210,0.790,0.875,No,AGPL-3.0 / Commercial

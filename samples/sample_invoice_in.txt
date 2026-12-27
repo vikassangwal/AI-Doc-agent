@@ -1,0 +1,78 @@
+================================================================================
+                          TAX INVOICE / कर चालान
+                     (ORIGINAL FOR RECIPIENT / प्राप्तकर्ता हेतु मूल प्रति)
+================================================================================
+
+SELLER / विक्रेता:
+  Meghdoot Cloud Technologies Pvt. Ltd.
+  4th Floor, Prestige Tech Park, Outer Ring Road, Bellandur
+  Bengaluru, Karnataka - 560103, India
+  GSTIN: 29AABCM4821F1Z5
+  PAN:   AABCM4821F
+  CIN:   U72900KA2021PTC148920
+  Email: billing@meghdootcloud.in
+  Phone: +91 80 4123 8970
+
+BUYER / क्रेता (Bill To):
+  Suryakiran FinTech Solutions LLP
+  1202, One BKC, Bandra Kurla Complex, Bandra (East)
+  Mumbai, Maharashtra - 400051, India
+  GSTIN: 27AAFFS9304L1Z2
+  PAN:   AAFFS9304L
+  Email: accounts.payable@suryakiranfintech.in
+  Phone: +91 22 6845 3310
+
+INVOICE DETAILS / चालान विवरण:
+  Invoice No:      INV-2026-27/0482
+  Invoice Date:    18/12/2026
+  Due Date:        17/01/2027 (Net 30)
+  PO Number:       PO/SF/2026/1194
+  Place of Supply: Maharashtra (27) / Bengaluru (29)
+  Currency:        INR (₹)
+
+--------------------------------------------------------------------------------
+S.No | Description of Services          | HSN/SAC | Qty | Rate (₹)   | Amount (₹)
+--------------------------------------------------------------------------------
+1    | Enterprise Document AI API       | 998314  | 1   | 125,000.00 | 125,000.00
+     | (Annual Platform Tier - Q4)      |         |     |            |
+2    | Multilingual OCR Processing      | 998314  | 250 |     180.00 |  45,000.00
+     | (Per 1,000 pages: EN + HI + MR)  |         |     |            |
+3    | Dedicated GPU Inference Cluster  | 998315  | 3   |  32,000.00 |  96,000.00
+     | (Monthly Reserved - Oct–Dec)     |         |     |            |
+4    | Custom Table Extraction Tuning   | 998313  | 12  |   4,500.00 |  54,000.00
+     | (Engineering Support Hours)      |         |     |            |
+5    | Compliance Audit & Redaction Pack| 998319  | 1   |  20,000.00 |  20,000.00
+--------------------------------------------------------------------------------
+
+                                                 Subtotal:        ₹ 340,000.00
+                                                 CGST @ 9%:       ₹  30,600.00
+                                                 SGST @ 9%:       ₹  30,600.00
+                                                 Rounding Off:    ₹       0.00
+                                                 -----------------------------
+                                                 Grand Total:     ₹ 401,200.00
+                                                 -----------------------------
+
+Amount in Words:
+  Indian Rupees Four Lakh One Thousand Two Hundred Only.
+  (चार लाख एक हजार दो सौ रुपये मात्र।)
+
+BANK DETAILS / बैंक विवरण:
+  Account Name:  Meghdoot Cloud Technologies Pvt. Ltd.
+  Bank Name:     HDFC Bank Ltd., Koramangala Branch, Bengaluru
+  Account No:    50200048392104
+  IFSC Code:     HDFC0000053
+  UPI ID:        meghdootcloud.biz@hdfcbank
+
+NOTES & TERMS / टिप्पणी एवं शर्तें:
+1. Payment is due within 30 days from the Invoice Date via NEFT/RTGS/UPI.
+   कृपया चालान तिथि से 30 दिनों के भीतर NEFT/RTGS/UPI के माध्यम से भुगतान करें।
+2. Delayed payments attract interest at 18% per annum under the MSMED Act, 2006.
+   विलंबित भुगतान पर 18% वार्षिक ब्याज देय होगा।
+3. This is a computer-generated invoice and does not require a physical signature.
+   यह कंप्यूटर जनित कर चालान है और इसमें भौतिक हस्ताक्षर की आवश्यकता नहीं है।
+4. All disputes are subject to Bengaluru jurisdiction only.
+   सभी विवाद केवल बेंगलुरु न्यायालय के अधिकार क्षेत्र के अधीन होंगे।
+5. For billing queries, write to finance@meghdootcloud.in quoting Invoice No INV-2026-27/0482.
+
+Authorized Signatory / अधिकृत हस्ताक्षरकर्ता
+Meghdoot Cloud Technologies Pvt. Ltd.

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocForge AI — Unified AI Document Intelligence Studio</title>
+  <meta name="description" content="Unified open-source AI document processing studio combining pluggable engines (Docling, PaddleOCR, MinerU, Marker, Unstructured, PyMuPDF, Native) with RAG chunking, structured extraction, offline search, and document diff." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <path d="M9 15h6"/>
+            <path d="M9 11h6"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name" id="brand-name">DocForge AI</span>
+          <span class="brand-author" id="brand-author">by Your Name</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="studio" id="nav-studio">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/></svg>
+          <span>Studio</span>
+        </button>
+        <button class="nav-item" data-view="search" id="nav-search">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span>Search &amp; Q&amp;A</span>
+        </button>
+        <button class="nav-item" data-view="compare" id="nav-compare">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/></svg>
+          <span>Compare Diff</span>
+        </button>
+        <button class="nav-item" data-view="engines" id="nav-engines">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>
+          <span>Engines Hub</span>
+          <span class="nav-badge" id="engines-count">7</span>
+        </button>
+        <button class="nav-item" data-view="history" id="nav-history">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+          <span>Library</span>
+          <span class="nav-badge" id="history-count">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="sidebar-action" id="btn-open-branding">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          <span>Customize Branding</span>
+        </button>
+        <div class="status-pill" id="server-status">
+          <span class="status-dot"></span>
+          <span>Local Engine Ready</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h1 class="page-title" id="page-title">Document Processing Studio</h1>
+            <p class="page-subtitle" id="page-subtitle">Unified AI Document Intelligence Studio</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button class="icon-btn" id="btn-theme-toggle" title="Toggle Light / Dark theme" aria-label="Toggle theme">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.93 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-15.66 6.66-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          </button>
+          <a class="btn btn-secondary btn-sm" href="/docs" target="_blank" rel="noopener">
+            <span>API Docs</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- VIEW 1: STUDIO -->
+      <section class="view active" id="view-studio">
+        <!-- Upload + Options Bar -->
+        <div class="card upload-card">
+          <div class="upload-grid">
+            <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload documents">
+              <input type="file" id="file-input" multiple accept=".pdf,.docx,.xlsx,.xlsm,.csv,.tsv,.html,.htm,.md,.markdown,.json,.txt,.xml,.yaml,.yml,.log" hidden />
+              <div class="dropzone-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <div class="dropzone-copy">
+                <strong>Drop documents here or click to browse</strong>
+                <span>PDF, DOCX, XLSX, CSV, HTML, Markdown, JSON, TXT (batch supported)</span>
+              </div>
+            </div>
+
+            <div class="options-panel">
+              <div class="form-row">
+                <label class="field">
+                  <span>Engine Router</span>
+                  <select id="opt-engine">
+                    <option value="auto">Auto-Route (Best Available)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Language</span>
+                  <select id="opt-language">
+                    <option value="auto">Auto Detect</option>
+                    <option value="en">English</option>
+                    <option value="hi">Hindi (हिन्दी)</option>
+                    <option value="multilingual">Multilingual</option>
+                  </select>
+                </label>
+              </div>
+              <div class="toggle-row">
+                <label class="toggle"><input type="checkbox" id="opt-ocr" checked /><span>OCR</span></label>
+                <label class="toggle"><input type="checkbox" id="opt-tables" checked /><span>Tables</span></label>
+                <label class="toggle"><input type="checkbox" id="opt-formulas" checked /><span>Formulas</span></label>
+                <label class="toggle"><input type="checkbox" id="opt-layout" checked /><span>Layout</span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="samples-bar" id="samples-bar">
+            <span class="samples-label">Try sample:</span>
+            <div class="samples-list" id="samples-list"></div>
+          </div>
+        </div>
+
+        <!-- Processing Status Banner -->
+        <div class="progress-banner hidden" id="progress-banner">
+          <div class="spinner"></div>
+          <span id="progress-text">Processing document with AI pipeline...</span>
+        </div>
+
+        <!-- Active Document Metrics -->
+        <div class="metrics-strip hidden" id="metrics-strip">
+          <div class="metric-item">
+            <span class="metric-label">Document</span>
+            <strong class="metric-value truncate" id="m-filename">—</strong>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Engine</span>
+            <strong class="metric-value" id="m-engine">—</strong>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Pages</span>
+            <strong class="metric-value" id="m-pages">0</strong>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Words</span>
+            <strong class="metric-value" id="m-words">0</strong>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Tables</span>
+            <strong class="metric-value" id="m-tables">0</strong>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Chunks</span>
+            <strong class="metric-value" id="m-chunks">0</strong>
+          </div>
+          <div class="metric-item">
+            <span class="metric-label">Latency</span>
+            <strong class="metric-value" id="m-latency">0 ms</strong>
+          </div>
+        </div>
+
+        <!-- Workspace Warnings -->
+        <div class="warnings-box hidden" id="warnings-box"></div>
+
+        <!-- Inspector Card -->
+        <div class="card inspector-card" id="inspector-card">
+          <div class="empty-state" id="studio-empty">
+            <div class="empty-icon">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2"/><path d="M8 17h2"/><path d="M14 13h2"/><path d="M14 17h2"/></svg>
+            </div>
+            <h2>Ready to parse any document</h2>
+            <p>Upload a file above or click a sample document to inspect structured Markdown, tables, formulas, RAG chunks, and extracted entities in real time.</p>
+          </div>
+
+          <div class="inspector-content hidden" id="inspector-content">
+            <div class="tabs-bar">
+              <div class="tabs" role="tablist">
+                <button class="tab active" data-tab="preview" id="tab-preview">Preview</button>
+                <button class="tab" data-tab="markdown" id="tab-markdown">Markdown</button>
+                <button class="tab" data-tab="tables" id="tab-tables">Tables <span class="tab-count" id="count-tables">0</span></button>
+                <button class="tab" data-tab="chunks" id="tab-chunks">RAG Chunks <span class="tab-count" id="count-chunks">0</span></button>
+                <button class="tab" data-tab="entities" id="tab-entities">Entities &amp; JSON</button>
+                <button class="tab" data-tab="blocks" id="tab-blocks">Blocks</button>
+                <button class="tab" data-tab="json" id="tab-json">Raw JSON</button>
+              </div>
+              <div class="export-actions">
+                <button class="btn btn-secondary btn-sm" id="btn-copy-active">Copy</button>
+                <div class="dropdown">
+                  <button class="btn btn-primary btn-sm" id="btn-export-toggle">Export ▾</button>
+                  <div class="dropdown-menu hidden" id="export-menu">
+                    <button data-export="markdown">Markdown (.md)</button>
+                    <button data-export="json">Structured JSON (.json)</button>
+                    <button data-export="html">Standalone HTML (.html)</button>
+                    <button data-export="csv">Tables CSV (.csv)</button>
+                    <button data-export="jsonl">RAG Chunks JSONL (.jsonl)</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab Panels -->
+            <div class="tab-panel active" id="panel-preview">
+              <article class="doc-preview" id="preview-render"></article>
+            </div>
+
+            <div class="tab-panel" id="panel-markdown">
+              <pre class="code-view" id="markdown-view"></pre>
+            </div>
+
+            <div class="tab-panel" id="panel-tables">
+              <div id="tables-view" class="tables-container"></div>
+            </div>
+
+            <div class="tab-panel" id="panel-chunks">
+              <div class="chunk-toolbar">
+                <label class="field inline-field">
+                  <span>Strategy</span>
+                  <select id="chunk-strategy">
+                    <option value="semantic">Semantic (Heading-Aware)</option>
+                    <option value="recursive">Recursive</option>
+                    <option value="sliding">Sliding Window</option>
+                  </select>
+                </label>
+                <label class="field inline-field">
+                  <span>Chunk Size: <strong id="chunk-size-val">180</strong> words</span>
+                  <input type="range" id="chunk-size" min="40" max="600" step="20" value="180" />
+                </label>
+                <label class="field inline-field">
+                  <span>Overlap: <strong id="chunk-overlap-val">30</strong> words</span>
+                  <input type="range" id="chunk-overlap" min="0" max="150" step="10" value="30" />
+                </label>
+                <button class="btn btn-primary btn-sm" id="btn-rechunk">Re-Chunk</button>
+              </div>
+              <div id="chunks-view" class="chunks-grid"></div>
+            </div>
+
+            <div class="tab-panel" id="panel-entities">
+              <div id="entities-view" class="entities-layout"></div>
+            </div>
+
+            <div class="tab-panel" id="panel-blocks">
+              <div id="blocks-view" class="blocks-list"></div>
+            </div>
+
+            <div class="tab-panel" id="panel-json">
+              <pre class="code-view" id="json-view"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: SEARCH & Q&A -->
+      <section class="view" id="view-search">
+        <div class="card">
+          <div class="section-head">
+            <h2>Offline Semantic &amp; Hybrid Search</h2>
+            <p>Search across all processed documents using the built-in BM25 tokenizer (English + Hindi Devanagari supported, 100% offline).</p>
+          </div>
+          <form class="search-form" id="search-form">
+            <input type="text" id="search-input" class="input" placeholder="Ask or search (e.g. GSTIN, Grand Total, Docling, uptime SLA, भुगतान)..." />
+            <button type="submit" class="btn btn-primary" id="btn-search-submit">Search Index</button>
+          </form>
+          <div class="search-meta" id="search-meta">Index is ready. Process documents or load samples to search them.</div>
+          <div class="search-results" id="search-results"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: COMPARE DIFF -->
+      <section class="view" id="view-compare">
+        <div class="card">
+          <div class="section-head row-between">
+            <div>
+              <h2>Document Compare &amp; Diff</h2>
+              <p>Compare two document versions side by side with similarity scoring and line-level change hunks.</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-load-contract-diff">Load Contract v1 vs v2 Demo</button>
+          </div>
+          <div class="compare-controls">
+            <label class="field">
+              <span>Document A (Baseline)</span>
+              <select id="compare-a"></select>
+            </label>
+            <label class="field">
+              <span>Document B (Revised)</span>
+              <select id="compare-b"></select>
+            </label>
+            <button class="btn btn-primary" id="btn-run-compare">Compare</button>
+          </div>
+          <div id="compare-result" class="compare-result"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: ENGINES HUB -->
+      <section class="view" id="view-engines">
+        <div class="card">
+          <div class="section-head">
+            <h2>Pluggable Engine Adapters Hub</h2>
+            <p>DocForge AI unifies top open-source document intelligence engines behind a single MIT-licensed adapter architecture. Optional engines activate automatically once installed.</p>
+          </div>
+          <div class="engines-grid" id="engines-grid"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: LIBRARY / HISTORY -->
+      <section class="view" id="view-history">
+        <div class="card">
+          <div class="section-head row-between">
+            <div>
+              <h2>Processed Document Library</h2>
+              <p>All documents processed in this session are indexed locally for instant preview, search, export, and diff comparison.</p>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-clear-history">Clear Library</button>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Branding Customization Modal -->
+  <div class="modal-backdrop hidden" id="branding-modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="branding-title">
+      <div class="modal-head">
+        <h2 id="branding-title">Customize Project Branding</h2>
+        <button class="icon-btn" id="btn-close-branding" aria-label="Close modal">✕</button>
+      </div>
+      <form id="branding-form" class="modal-body">
+        <label class="field">
+          <span>Project / App Name</span>
+          <input type="text" class="input" id="cfg-app-name" required />
+        </label>
+        <label class="field">
+          <span>Your Name / Author</span>
+          <input type="text" class="input" id="cfg-author-name" required />
+        </label>
+        <label class="field">
+          <span>Tagline</span>
+          <input type="text" class="input" id="cfg-tagline" />
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-branding">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Branding</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
