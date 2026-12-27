@@ -66,7 +66,7 @@
       <div class="controls">
         <a class="btn" href="/">← Classic Studio</a>
         <label class="btn" style="cursor:pointer">
-          Upload <input id="file-in" type="file" hidden accept=".pdf,.docx,.xlsx,.csv,.html,.md,.json,.txt" />
+          Upload <input id="file-in" type="file" hidden accept=".pdf,.docx,.xlsx,.csv,.html,.md,.json,.txt,.png,.jpg,.jpeg,.webp,.bmp,.tiff" />
         </label>
         <select id="doc-select"><option value="">Load sample / library...</option></select>
         <span id="probe-pill" class="badge">Probe —</span>
@@ -341,6 +341,13 @@
     }));
     $$('.quick').forEach(b => b.addEventListener('click', () => askAgent(b.dataset.q)));
     $('#chat-form').addEventListener('submit', e => { e.preventDefault(); askAgent($('#chat-in').value); $('#chat-in').value = ''; });
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        $('#chat-in').focus();
+      }
+    });
 
     (async () => {
       await loadDocList();

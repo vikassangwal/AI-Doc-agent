@@ -57,13 +57,29 @@ app = FastAPI(
     ),
 )
 
+import os
+
+_cors_raw = os.getenv("DOCFORGE_CORS_ORIGINS", "*").strip()
+_cors_origins = ["*"] if _cors_raw == "*" else [o.strip() for o in _cors_raw.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def optional_api_key_auth(request, call_next):
+    required_key = os.getenv("DOCFORGE_API_KEY", "").strip()
+    if required_key and request.url.path.startswith("/api/") and request.url.path != "/api/health":
+        provided = request.headers.get("X-API-Key", "").strip()
+        if provided != required_key:
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": "Invalid or missing X-API-Key header"}, status_code=401)
+    return await call_next(request)
 
 if WEB_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
